@@ -246,6 +246,60 @@ Drop `.txt` files into `data/autosar/` or `data/chipsets/`, then rebuild:
 python rag/ingest.py
 ```
 
+## Knowledge Base — Current Limitation
+
+> **Note:** The files in `data/` are currently written from general training knowledge of published AUTOSAR and chipset documentation. They are not directly extracted from official specification PDFs or vendor manuals. Concepts, module names, and APIs are accurate, but specific details (exact register names, channel counts per silicon variant, version-specific behaviour) should be verified against official sources before use in production.
+
+## Future Work
+
+### 1. Replace `data/` with content from official published sources
+
+The current knowledge base should be replaced with text extracted directly from the following public documents:
+
+| Source | Document | What to extract |
+|--------|----------|-----------------|
+| [autosar.org](https://www.autosar.org/standards/classic-platform) | SWS PDFs (one per BSW module) | Module APIs, configuration parameters, state machines |
+| [Infineon AURIX Expert Training](https://www.infineon.com/aurix-expert-training) | iLLD API docs, TC3xx User Manual | Peripheral registers, MCAL config, code examples |
+| [NXP S32K](https://www.nxp.com/s32k) | RTD User Guide, S32K3xx Reference Manual | FlexCAN, SAR ADC, eMIOS MCAL APIs |
+| [Renesas RH850](https://www.renesas.com/rh850) | RH850/U2A Hardware Manual | ADCA, RCANFD, CSIH register maps |
+| [ST SPC58](https://www.st.com/spc5) | SPC58 Reference Manual, SPC5Studio docs | M_CAN, DSPI, SAR ADC MCAL |
+| [TI TMS570](https://www.ti.com/product/TMS570LC4357) | Technical Reference Manual (TRM) | MibADC, DCAN, N2HET, HALCoGen APIs |
+
+Suggested ingestion approach:
+```bash
+pip install pymupdf          # or pdfplumber
+# extract text from PDFs → save as .txt → python rag/ingest.py
+```
+
+### 2. Upgrade embedding model
+
+Replace `all-MiniLM-L6-v2` with a domain-tuned model for better retrieval on automotive/embedded technical text:
+- `BAAI/bge-base-en-v1.5` — stronger general technical retrieval
+- A fine-tuned model on AUTOSAR spec language (future research)
+
+### 3. Scale vector store
+
+For large document sets (full AUTOSAR spec suite = hundreds of PDFs), replace the numpy brute-force search with a proper vector database while keeping the same `retrieve()` interface:
+- [Chroma](https://www.trychroma.com) — lightweight, embedded
+- [Qdrant](https://qdrant.tech) — production-grade, supports metadata filtering
+- [Weaviate](https://weaviate.io) — good for hybrid keyword + vector search
+
+### 4. Add more chipsets
+
+Extend `tools/autosar_tool.py`, `tools/chipset_tool.py`, and `agents/agent.py` with additional MCU families:
+- Infineon AURIX TC2xx (previous generation)
+- NXP S32G (vehicle networking, AUTOSAR Adaptive)
+- Renesas RH850/U2B
+- STM SPC57 series
+
+### 5. AUTOSAR Adaptive Platform support
+
+The current knowledge base covers Classic Platform only. Add `data/adaptive/` with content covering:
+- ARA (AUTOSAR Runtime for Adaptive Applications)
+- Service-oriented communication (SOME/IP, DDS)
+- Execution Management, Communication Management
+- Adaptive AUTOSAR on Linux-based SoCs (TI TDA4VM, NXP S32G)
+
 ## References
 
 - AUTOSAR: https://www.autosar.org/standards
