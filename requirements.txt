@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+anthropic
+ollama
+python-dotenv
+numpy<2
+scipy
+faiss-cpu
+sentence-transformers

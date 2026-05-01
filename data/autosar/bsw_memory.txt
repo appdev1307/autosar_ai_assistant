@@ -1,0 +1,47 @@
+AUTOSAR BSW Memory Stack
+
+AUTOSAR provides a layered memory abstraction for non-volatile data storage across different hardware implementations.
+
+NvM Module (Non-Volatile Memory Manager):
+NvM is the top-level module managing all non-volatile data blocks. It provides a uniform API regardless of the underlying memory technology (internal flash, external EEPROM, external flash).
+
+NvM Block Types:
+- NvMBlockUseAutoValidation: Blocks validated automatically on read.
+- NVM_BLOCK_NATIVE: Single copy, no redundancy.
+- NVM_BLOCK_REDUNDANT: Two copies written alternately for reliability.
+- NVM_BLOCK_DATASET: Multiple datasets for calibration variants.
+
+Key NvM APIs:
+- NvM_ReadBlock(BlockId, NvM_DstPtr): Read block to RAM mirror.
+- NvM_WriteBlock(BlockId, NvM_SrcPtr): Write RAM mirror to NV storage.
+- NvM_EraseNvBlock(BlockId): Erase a block.
+- NvM_RestoreBlockDefaults(BlockId, NvM_DstPtr): Restore ROM defaults.
+- NvM_GetErrorStatus(BlockId, &RequestResultPtr): Check operation result.
+- NvM_SetBlockProtection(BlockId, ProtectionEnabled): Write-protect a block.
+- NvM_CancelWriteAll(): Cancel pending write-all job.
+- NvM_ReadAll(): Called by EcuM during startup to restore all RAM mirrors.
+- NvM_WriteAll(): Called by EcuM during shutdown to persist all modified blocks.
+
+NvM Configuration:
+- NvMBlockDescriptor: Defines each block with ID, size, RAM address, ROM defaults, CRC type.
+- NvMCrcType: NVM_CRC8, NVM_CRC16, NVM_CRC32 for data integrity.
+- NvMWriteVerification: Re-read after write to verify correctness.
+- NvMResistantToChangedSoftware: Handles incompatible data after reflash.
+
+MemIf Module (Memory Abstraction Interface):
+MemIf provides a uniform interface to Fee (flash) and Ea (EEPROM). NvM calls MemIf which routes to the appropriate lower-level driver. MemIf_Read(), MemIf_Write(), MemIf_Erase(), MemIf_GetStatus(), MemIf_GetJobResult().
+
+Fee Module (Flash EEPROM Emulation):
+Fee emulates EEPROM behavior on internal microcontroller flash. It manages wear leveling, garbage collection, and block mapping on flash pages. Fee uses the Fls driver for actual flash read/write/erase operations. Fee_Read(), Fee_Write(), Fee_Erase(), Fee_InvalidateBlock(), Fee_MainFunction() (must be called cyclically for background operations).
+
+Fls Module (Flash Driver):
+MCAL-level driver for internal flash memory. Provides read, write, erase, and blank-check operations. Flash operations are typically asynchronous (job-based). Fls_Read(), Fls_Write(), Fls_Erase(), Fls_BlankCheck(), Fls_GetStatus(), Fls_GetJobResult().
+
+Ea Module (EEPROM Abstraction):
+Ea abstracts an external EEPROM similar to how Fee abstracts flash. Works with the Eep (EEPROM driver) for SPI/I2C connected EEPROMs. Ea_Read(), Ea_Write(), Ea_Erase(), Ea_InvalidateBlock().
+
+Eep Module (EEPROM Driver):
+MCAL-level driver for external EEPROM devices. Communicates via SPI or I2C bus. Eep_Read(), Eep_Write(), Eep_Erase(), Eep_Compare(), Eep_GetStatus().
+
+Typical NvM Usage Pattern:
+On startup: NvM_ReadAll() is called by EcuM. Application waits for NVM_REQ_OK status. On shutdown: Application calls NvM_WriteBlock() for changed data, then NvM_WriteAll() is called by EcuM. For DEM: DEM uses NvM blocks for DTC storage, freeze frame data, and event counters. These blocks have NvMBlockUseAutoValidation enabled and are written on DTC state changes.

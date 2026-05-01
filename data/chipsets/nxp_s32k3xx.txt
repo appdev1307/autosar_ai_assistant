@@ -1,0 +1,82 @@
+NXP S32K3xx Family - AUTOSAR MCAL Reference
+
+Architecture:
+S32K3xx features dual-core Arm Cortex-M7 running at up to 240 MHz, designed for ASIL-D applications. The family includes S32K312 (1-core), S32K314 (2-core), S32K324 (2-core + lockstep), S32K344 (2-core + lockstep, full-featured).
+
+CPU and Memory:
+- S32K344: 2 x Cortex-M7 at 240 MHz (core 0 + core 1 in lockstep capable configuration), 4 MB code flash, 256 KB data flash, 512 KB SRAM.
+- FPU and DSP extensions on each core.
+- ECC on all SRAM and flash memories.
+- HSE (Hardware Security Engine): Dedicated security core for cryptographic operations (AES, RSA, ECC, TRNG). Used for SecOC and secure boot.
+
+CAN / CAN FD (FlexCAN):
+- S32K344: 6 FlexCAN instances (CAN0–CAN5), all CAN FD capable.
+- CAN FD up to 8 Mbps data phase, ISO and non-ISO CAN FD modes.
+- Each FlexCAN has 96 message buffers configurable as TX or RX.
+- Enhanced RX FIFO for timestamped reception with DMA support.
+- AUTOSAR MCAL (RTD): Can_Init(), Can_SetControllerMode(Controller, CAN_CS_STARTED), Can_Write(Hth, &PduInfo).
+- Bit timing registers: CBT (for FD arbitration phase), FDCBT (for FD data phase).
+
+ADC (SAR ADC):
+- 3 ADC instances (ADC0, ADC1, ADC2) with shared 96-channel analog multiplexer.
+- 12-bit resolution, up to 1 MSPS per ADC instance.
+- CTU (Cross Triggering Unit): Synchronizes ADC conversions with PWM events for motor control.
+- Result FIFO with DMA support.
+- AUTOSAR MCAL: AdcHwUnit maps to ADC0/1/2, Adc_StartGroupConversion(Group), Adc_ReadGroup(Group, DataBufferPtr).
+- Battery voltage example: ADC0, channel mapped to external pin PTA6, 12-bit, single-ended.
+
+SPI (LPSPI - Low Power SPI):
+- 6 LPSPI instances (LPSPI0–LPSPI5).
+- Max clock 40 MHz, data width 4–32 bits per frame.
+- Slave mode support, multiple CS outputs per instance.
+- AUTOSAR MCAL: Spi_Init(), Spi_SyncTransmit(Sequence), LPSPI_INSTANCE_0 mapped to SpiHwUnit.
+
+Timers (eMIOS - Enhanced Modular IO Subsystem):
+- 2 eMIOS instances (eMIOS0, eMIOS1), each with 24 unified channels.
+- Supports PWM, input capture (period/duty), output compare, modulus counter.
+- AUTOSAR PWM driver maps to eMIOS UC channels. Gpt driver uses eMIOS modulus counter mode.
+- Pwm_SetDutyCycle(PwmChannel_0, dutyCycle) where dutyCycle 0–0x8000.
+
+I2C (LPI2C - Low Power I2C):
+- 2 LPI2C instances, up to 1 MHz (fast-mode plus).
+- DMA support for burst transfers.
+
+UART (LPUART):
+- 16 LPUART instances for serial communication and LIN.
+
+Safety Features:
+- Core lockstep: CPU0 and CPU1 can run in lockstep (same code), hardware comparator detects faults.
+- FCCU (Fault Collection and Control Unit): Centralizes fault reactions. Equivalent to AURIX SMU.
+- STCU (Self-Test Control Unit): LBIST/MBIST for startup self-test.
+- ERM (Error Reporting Module): Reports ECC errors from SRAM and flash.
+- Watchdog (SWT): 4 software watchdog timers with windowed mode.
+- HSE: Secure boot, secure key storage, runtime integrity check.
+
+AUTOSAR MCAL - RTD (Real Time Drivers):
+NXP provides RTD (Real Time Drivers) as the official AUTOSAR MCAL for S32K3xx.
+- RTD is delivered as AUTOSAR R4.4/R4.7 compliant MCAL.
+- Configured via S32 Configuration Tools (S32CT) or EB Tresos.
+- Key headers: #include "Can.h", #include "Adc.h", #include "Spi.h", #include "Pwm.h"
+- Chip-specific register access: S32K344.h (CMSIS-style device header).
+
+AUTOSAR SWC Example for NXP S32K3xx Battery Monitor:
+#include "Std_Types.h"
+#include "Rte_BatteryMonitor.h"
+#include "Adc.h"
+FUNC(void, SWC_CODE) BatteryMonitor_10ms(void) {
+    Adc_ValueGroupType result[1];
+    Adc_ReadGroup(AdcConf_AdcGroup_BattVoltGrp, result);
+    uint16 voltage_mv = (uint16)((result[0] * 5000UL) / 4095UL);
+    Rte_Write_PpBatteryVoltage_mV(voltage_mv);
+    if (voltage_mv < 11000U) {
+        Rte_Call_DiagEvent_SetEventStatus(DEM_EVENT_STATUS_FAILED);
+    } else {
+        Rte_Call_DiagEvent_SetEventStatus(DEM_EVENT_STATUS_PASSED);
+    }
+}
+
+Development Tools:
+- S32 Design Studio (S32DS): Eclipse-based IDE for S32 family, free from NXP.
+- S32 Configuration Tools (S32CT): Generates MCAL configuration and RTD drivers.
+- SEGGER J-Link or PEmicro: JTAG/SWD debug probes for Cortex-M7.
+- Lauterbach TRACE32: Advanced multicore debugging.

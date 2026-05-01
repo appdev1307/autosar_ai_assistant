@@ -1,0 +1,53 @@
+AUTOSAR OS (Operating System)
+
+AUTOSAR OS is based on OSEK/VDX OS standard with additional real-time and safety extensions for automotive applications. It provides deterministic scheduling, timing protection, and memory protection for ASIL-rated systems.
+
+Task Management:
+Tasks are the primary execution units. Two types:
+- Basic Tasks: Run to completion, no waiting states.
+- Extended Tasks: Can enter WAITING state via WaitEvent(), suitable for event-driven logic.
+
+Task States: SUSPENDED → READY → RUNNING → WAITING (extended only).
+Task Priority: 0 (lowest) to configurable maximum. Higher number = higher priority.
+Task APIs: ActivateTask(TaskType TaskID), TerminateTask(), ChainTask(TaskType TaskID), Schedule(), GetTaskID(), GetTaskState().
+
+Interrupt Service Routines (ISRs):
+- ISR Category 1 (Cat1): Lowest overhead, cannot call OS services. Used for timing-critical hardware ISRs.
+- ISR Category 2 (Cat2): Can call OS services. Managed by OS with interrupt locking.
+
+Alarms:
+Alarms are periodic or one-shot triggers based on OS counters. When an alarm expires it can: Activate a task, Set an event, Call an alarm callback. SetRelAlarm(AlarmType AlarmID, TickType Increment, TickType Cycle), SetAbsAlarm(), CancelAlarm(), GetAlarm().
+
+Counters:
+Counters drive alarms and schedule tables. Types: Hardware counter (driven by hardware timer) or software counter (incremented by application). IncrementCounter(CounterType CounterID).
+
+Schedule Tables:
+Define fixed sequences of task activations and event settings at precise time offsets. More predictable than alarms for complex activation patterns. StartScheduleTable(), StopScheduleTable(), NextScheduleTable().
+
+Resources:
+Mutual exclusion mechanism using priority ceiling protocol. Prevents priority inversion. GetResource(ResourceType ResID), ReleaseResource(ResourceType ResID).
+
+Events:
+Synchronization mechanism for extended tasks. SetEvent(TaskType TaskID, EventMaskType Mask), ClearEvent(EventMaskType Mask), WaitEvent(EventMaskType Mask), GetEvent(TaskType TaskID, EventMaskRefType Event).
+
+Memory Protection (OS-Application):
+AUTOSAR OS supports OS-Applications with memory access rights. Trusted OS-Applications have full access. Non-trusted OS-Applications are restricted. ProtectionHook() handles protection violations (stack overflow, memory fault, timing violation).
+
+Timing Protection:
+- Execution budget: Maximum CPU time per task/ISR activation.
+- Time frame: Minimum inter-arrival time for tasks/ISRs.
+- Resource lock time: Maximum time a resource can be held.
+- OsGlobalInterruptLockBudget: Maximum time interrupts can be disabled.
+
+Multicore AUTOSAR OS:
+Supports symmetric multiprocessing (SMP) across multiple TriCore or Cortex-R cores. Each core has its own scheduler. Cross-core activation via ActivateTaskAsyn(), cross-core event via SetEventAsyn(). IOC (Inter-OS-Application Communicator) used for safe cross-core data exchange.
+
+Hooks:
+- StartupHook(): Called before OS starts task scheduling.
+- ShutdownHook(StatusType Error): Called on OS shutdown.
+- ErrorHook(StatusType Error): Called on OS API errors.
+- PreTaskHook() / PostTaskHook(): Called before/after each task switch.
+- ProtectionHook(StatusType FatalError): Called on protection violation.
+
+Typical Task Configuration Example:
+OsTask_10ms: Priority 10, basic task, full preemption, activated by alarm every 10ms. OsTask_100ms: Priority 5, basic task, full preemption, activated every 100ms. OsTask_Init: Priority 15, basic task, auto-started at OS start, terminates after initialization.

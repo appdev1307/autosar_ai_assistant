@@ -1,0 +1,94 @@
+Texas Instruments TMS570 Hercules Family - AUTOSAR MCAL Reference
+
+Architecture:
+TMS570 "Hercules" family uses dual Arm Cortex-R4F or Cortex-R5F cores in hardware lockstep configuration, targeting IEC 61508 SIL-3 and ISO 26262 ASIL-D applications. Main variants: TMS570LS12x (Cortex-R4F), TMS570LC43x (Cortex-R4F, larger flash), RM57L843 (Cortex-R5F, highest performance).
+
+CPU and Memory:
+- TMS570LC43x: Dual Cortex-R4F at 220 MHz in lockstep, 4 MB code flash, 512 KB data flash (EE emulation), 512 KB SRAM.
+- RM57L843: Dual Cortex-R5F at 330 MHz, 4 MB flash, 512 KB SRAM.
+- Cortex-R4F/R5F: Real-time profile, FPU, SIMD, Thumb-2 instruction set.
+- Hardware lockstep: Both cores run same instructions, comparator module (CCM-R4) detects mismatches.
+- ECC on both flash and SRAM banks.
+
+CAN (DCAN - Controller Area Network):
+- 3 DCAN instances (DCAN1, DCAN2, DCAN3) supporting CAN 2.0A/B (classic CAN only, no CAN FD on TMS570).
+- 64 message objects per DCAN instance, configurable as TX or RX with acceptance masks.
+- For CAN FD requirements, consider RM57 + external TCAN4550 CAN FD transceiver + SPI.
+- AUTOSAR MCAL: Can_Init(), Can_SetControllerMode(0, CAN_CS_STARTED), Can_Write(CanHth, &pdu).
+- Baud rate: Configured via DCAN BTR register (BRP, TSEG1, TSEG2, SJW).
+- Acceptance filter: 32-bit mask + ID per message object.
+
+ADC (MibADC - Multi-input Buffer ADC):
+- 2 MibADC modules (MibADC1, MibADC2), each with 24 input channels.
+- 12-bit resolution, conversion time ~600 ns at 220 MHz.
+- MibRAM (Multi-input Buffer RAM): 64 conversion result entries per module, DMA accessible.
+- Conversion groups: Group1, Group2, Group3 with independent triggers.
+- AUTOSAR MCAL: AdcHwUnit → MibADC1 or MibADC2. Adc_StartGroupConversion(), Adc_ReadGroup().
+- Battery voltage example: MibADC1, channel AIN0 (pin B2), 12-bit, VREF=3.3V.
+
+SPI (MibSPI - Multi-input Buffer SPI):
+- 5 MibSPI instances (MibSPI1–MibSPI5) and 2 SPI instances.
+- MibSPI has dedicated transfer RAM (128 entries per module) for background DMA transfers.
+- Max clock: 50 MHz, data word 1–16 bits, up to 8 CS outputs per MibSPI.
+- AUTOSAR MCAL: Spi_SyncTransmit() or Spi_AsyncTransmit(). MibSPI2 commonly used for AFE (Analog Front End) communication in BMS designs.
+- Example: MibSPI3 connected to BQ79616 battery stack monitor via daisy-chain SPI.
+
+High-End Timer (HET / N2HET):
+- N2HET (Next Generation High End Timer): Programmable timer co-processor with dedicated instruction set (HETPROGRAM).
+- TMS570LC43x: 2 N2HET modules, N2HET1 (32 pins) + N2HET2 (24 pins).
+- Supports: PWM generation, input capture, output compare, quadrature encoder interface.
+- AUTOSAR PWM driver maps N2HET channels to AUTOSAR Pwm channels.
+- AUTOSAR GPT driver uses N2HET LOOP counter mode for periodic timing.
+- Pwm_SetDutyCycle(PwmConf_PwmChannel_FanPWM, dutyCycle).
+
+RTI (Real-Time Interrupt):
+- Hardware timer providing periodic interrupts for AUTOSAR OS scheduler tick.
+- 2 compare registers, configurable period.
+- Used as AUTOSAR OS counter hardware source (OsCounter_SystemTimer).
+
+Safety Features:
+- CCM-R4/R5 (CPU Compare Module): Hardware lockstep comparator, triggers ESM error on mismatch.
+- ESM (Error Signaling Module): Centralizes error signals from CPU, memory, peripherals. Configurable reactions (reset, NMI, error pin).
+- EFC (Error Frame Controller): Flash ECC management.
+- PBIST (Programmable BIST): Tests SRAM and embedded memories during startup.
+- LBIST: Logic BIST via test controller.
+- STC (Self-Test Controller): CPU self-test for lockstep verification.
+- WatchDog (DWWD - Digital Windowed Watchdog): Must be serviced within a time window.
+- SafeTI: TI's functional safety design flow, provides diagnostic library and documentation for ISO 26262.
+
+AUTOSAR MCAL for TMS570:
+TI provides HALCoGen (Hardware Abstraction Layer Code Generator) as a free GUI-based tool that generates MCAL-style drivers for TMS570. For full AUTOSAR compliance, MCAL vendors (Vector, Elektrobit, ETAS) provide AUTOSAR R4.x certified MCAL.
+Key headers (HALCoGen generated):
+- #include "can.h" — DCAN driver
+- #include "adc.h" — MibADC driver
+- #include "spi.h" — MibSPI driver
+- #include "het.h" — N2HET driver
+- #include "esm.h" — ESM fault management
+
+AUTOSAR SWC Example for TMS570 Battery Monitor:
+#include "Std_Types.h"
+#include "Rte_BatteryMonitor.h"
+#include "Adc.h"
+#include "Dem.h"
+FUNC(void, SWC_CODE) BatteryMonitor_10ms(void) {
+    Adc_ValueGroupType voltageResult[1];
+    Adc_ValueGroupType currentResult[1];
+    Adc_ReadGroup(AdcConf_AdcGroup_BattVoltage, voltageResult);
+    Adc_ReadGroup(AdcConf_AdcGroup_BattCurrent, currentResult);
+    uint16 voltage = (uint16)((voltageResult[0] * 3300UL) / 4095UL);
+    uint16 current = (uint16)((currentResult[0] * 100UL) / 4095UL);
+    Rte_Write_PpBatteryVoltage_mV(voltage);
+    Rte_Write_PpBatteryCurrent_A(current);
+    if (voltage < 10500U) {
+        Dem_SetEventStatus(BMS_LowVoltage_EventId, DEM_EVENT_STATUS_FAILED);
+    } else {
+        Dem_SetEventStatus(BMS_LowVoltage_EventId, DEM_EVENT_STATUS_PASSED);
+    }
+}
+
+Development Tools:
+- Code Composer Studio (CCS): TI's Eclipse-based IDE for TMS570 development, free.
+- HALCoGen: Driver generation tool, free.
+- XDS110 or XDS200: TI JTAG debug probes for Cortex-R targets.
+- TI ARM CGT (C/C++ code generation tools): Compiler/assembler/linker for Cortex-R.
+- Unity + CeedlingTest framework: Unit testing framework used with TMS570 SafeTI flow.

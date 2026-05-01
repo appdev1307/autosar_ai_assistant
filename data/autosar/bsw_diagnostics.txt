@@ -1,0 +1,60 @@
+AUTOSAR BSW Diagnostics Stack
+
+AUTOSAR provides a comprehensive diagnostic framework supporting UDS (Unified Diagnostic Services, ISO 14229) and OBD-II (ISO 15031).
+
+DCM Module (Diagnostic Communication Manager):
+DCM implements the UDS diagnostic protocol. It handles all diagnostic service requests from external testers and routes them to appropriate handlers.
+
+Supported UDS Services:
+- 0x10 DiagnosticSessionControl: Default, Programming, Extended sessions.
+- 0x11 ECUReset: Hard reset, key off on reset, soft reset.
+- 0x14 ClearDiagnosticInformation: Clear DTCs.
+- 0x19 ReadDTCInformation: Read DTC status, snapshot, extended data.
+- 0x22 ReadDataByIdentifier (RDBI): Read calibration data, identifiers.
+- 0x23 ReadMemoryByAddress: Read ECU memory directly.
+- 0x27 SecurityAccess: Seed-key authentication for protected services.
+- 0x28 CommunicationControl: Enable/disable communication.
+- 0x2A ReadDataByPeriodicIdentifier: Periodic data reading.
+- 0x2C DynamicallyDefineDataIdentifier: Runtime DID definition.
+- 0x2E WriteDataByIdentifier (WDBI): Write calibration data.
+- 0x31 RoutineControl: Start/stop/request ECU routines.
+- 0x34 RequestDownload / 0x36 TransferData / 0x37 RequestTransferExit: Flash programming sequence.
+- 0x3D WriteMemoryByAddress: Direct memory write.
+- 0x3E TesterPresent: Keep session alive.
+- 0x85 ControlDTCSetting: Enable/disable DTC logging.
+- 0x86 ResponseOnEvent: Event-triggered responses.
+- 0x87 LinkControl: Baud rate switching.
+
+DCM Configuration:
+- DcmDsdServiceTable: Maps service IDs to handlers.
+- DcmDspDataElement: Defines DIDs and their read/write callbacks.
+- DcmDspRoutine: Defines RoutineControl identifiers and callbacks.
+- DcmDspMemory: Defines memory regions accessible via ReadMemoryByAddress.
+- DcmDspSecurity: Security access levels with seed-key algorithm references.
+- DcmDspSession: Session types with security and timing parameters.
+
+DEM Module (Diagnostic Event Manager):
+DEM manages fault storage, DTC (Diagnostic Trouble Code) lifecycle, and diagnostic data.
+
+Key DEM Concepts:
+- Events: Conditions monitored by the application (e.g., sensor out of range).
+- DTCs: Fault codes assigned to events, stored in non-volatile memory via NvM.
+- DTC Status Byte: testFailed, testFailedThisOperationCycle, pendingDTC, confirmedDTC, testNotCompletedSinceLastClear, testFailedSinceLastClear, testNotCompletedThisOperationCycle, warningIndicatorRequested.
+- Freeze Frame / Snapshot Data: Environmental data captured when DTC is set.
+- Extended Data: Additional ECU data stored with DTC (counters, timers).
+- OBD Readiness: Readiness group monitoring for emission-related diagnostics.
+
+DEM APIs:
+- Dem_SetEventStatus(EventId, EventStatus): Report PASSED or FAILED.
+- Dem_GetEventStatus(EventId, &EventStatusByte): Read current status.
+- Dem_GetDTCOfEvent(EventId, DTCFormat, &DTC): Get DTC value.
+- Dem_ClearDTC(DTC, DTCFormat, DTCOrigin): Clear stored DTCs.
+- Dem_EnableDTCRecordUpdate(DTC) / Dem_DisableDTCRecordUpdate(DTC).
+- Dem_GetNumberOfEventMemoryEntries(&NumberOfEventMemoryEntries).
+
+FIM Module (Function Inhibition Manager):
+FIM inhibits application functions based on DTC status. An application SWC queries FIM to check if a function is permitted. FIM evaluates inhibition conditions against DEM event statuses.
+FIM_GetFunctionPermission(FunctionId, &Permission).
+
+OBD Diagnostics:
+For emission-relevant ECUs, DEM supports OBD Mode $01-$0A including readiness monitors, freeze frame data, and OBD-relevant DTCs (B/C/P/U DTCs with OBD relevance flags).

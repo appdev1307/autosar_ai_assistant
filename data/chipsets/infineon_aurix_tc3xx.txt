@@ -1,0 +1,76 @@
+Infineon AURIX TC3xx Family - AUTOSAR MCAL Reference
+
+Architecture:
+AURIX TC3xx uses the TriCore 1.8 architecture with up to 4 cores running at up to 300 MHz. It is designed for ASIL-D safety applications. The product family includes TC33x (1-core), TC36x (2-core), TC37x (2-core safety), TC38x (3-core), TC39x (4-core).
+
+CPU and Memory:
+- TriCore TC1.8 core with DSP and floating point unit.
+- TC39x: 4 x TriCore cores at 300 MHz, 16 MB program flash (PFlash), 6 MB data flash (DFlash), 6.9 MB SRAM.
+- TC37x: 2 cores (CPU0 + CPU2 lockstep pair for ASIL-D), 4 MB PFlash, 2 MB DFlash.
+- ECC protection on all SRAM banks and flash.
+- Safety Management Unit (SMU): Centralized error reporting from all hardware modules.
+
+CAN / CAN FD (MULTICAN+):
+- TC39x: Up to 18 CAN nodes (MULTICAN+), all supporting CAN FD up to 8 Mbps data phase.
+- Each node has independent bit timing for arbitration and data phase.
+- Message RAM: Up to 4096 message objects shared across all nodes.
+- AUTOSAR MCAL: Can_Init(), Can_SetControllerMode(), Can_Write(). Baud rate configured via CanControllerBaudRateConfigSet.
+- Acceptance filtering via 32-bit ID filter with mask.
+
+ADC (EVADC - Enhanced Versatile ADC):
+- 12-bit successive approximation ADC with up to 12 ADC kernels, each with 8 input channels (TC39x: 96 total channels).
+- Conversion modes: single, continuous, background (autoscan).
+- Result storage: each channel has dedicated result register.
+- AUTOSAR MCAL configuration: AdcHwUnit maps to ADC kernel, AdcChannel maps to ADC input channel number. Adc_StartGroupConversion() triggers conversion, Adc_ReadGroup() reads results.
+- Typical battery voltage reading: EVADC kernel 0, channel 0, 12-bit resolution, conversion time ~1 µs.
+
+SPI (QSPI):
+- 6 QSPI modules (QSPI0–QSPI5) supporting SPI, SSC, and Microwire protocols.
+- Max clock: 50 MHz, supports data word length 2–32 bits.
+- AUTOSAR SPI driver: Spi_Init(), Spi_SyncTransmit(). Job configuration specifies CS (SLSO pin), CPOL, CPHA, baud rate.
+- QSPI uses dedicated FIFO and DMA for high-throughput transfers.
+
+Timer (GTM - Generic Timer Module):
+- GTM is a complex timer IP with TOM (Timer Output Module), ATOM (Advanced Timer Output Module), TIM (Timer Input Module), MCS (Multi-Channel Sequencer).
+- Used for PWM generation (ATOM/TOM), input capture (TIM), and complex motor control sequences (MCS).
+- AUTOSAR Pwm driver maps to GTM ATOM/TOM channels. Gpt driver maps to GTM TOM channels.
+- TOM has 16 channels per cluster, up to 6 clusters on TC39x.
+
+DMA (DMA Controller):
+- 128 DMA channels, 4 DMA move engines.
+- Supports 8/16/32/64-bit transfers.
+- Hardware request connections to ADC, SPI, UART, etc.
+- Used by MCAL drivers for background data transfer (e.g., QSPI DMA mode).
+
+Safety Features:
+- SMU (Safety Management Unit): Collects fault flags from all hardware modules. Configurable reaction per fault (NMI, reset, ERU trigger).
+- CPU lockstep (TC37x, TC38x): Two cores execute same code, hardware comparator detects divergence.
+- Flash ECC: Single-bit correction, double-bit detection on PFlash and DFlash.
+- LBIST/MBIST: Logic and memory BIST for startup self-test.
+- ENDINIT protection: Critical register writes require password handshake to prevent accidental modification.
+
+AUTOSAR MCAL for AURIX:
+Infineon provides iLLD (Infineon Low Level Drivers) as the basis for AUTOSAR MCAL. MCAL vendors (Vector, ETAS, Elektrobit, KPIT) provide AUTOSAR-compliant wrappers. Key include paths:
+- #include "IfxCan_Can.h" — iLLD CAN
+- #include "IfxEvadc_Adc.h" — iLLD ADC
+- #include "IfxQspi_SpiMaster.h" — iLLD SPI
+- #include "IfxGtm_Tom_Pwm.h" — iLLD PWM via GTM TOM
+- #include "IfxPort.h" — GPIO port control
+
+AUTOSAR SWC Example for AURIX TC3xx Battery Monitor:
+#include "Std_Types.h"
+#include "Rte_BatteryMonitor.h"
+#include "Adc.h"
+#include "Can.h"
+FUNC(void, SWC_CODE) BatteryMonitor_10ms(void) {
+    Adc_ValueGroupType adcResult[1];
+    Adc_ReadGroup(AdcGroup_BatteryVoltage, adcResult);
+    uint16 voltage_mv = (uint16)((adcResult[0] * 3300UL * 11UL) / 4095UL);
+    Rte_Write_PpBatteryVoltage_Value(voltage_mv);
+}
+
+Development Tools:
+- AURIX Development Studio (ADS): Eclipse-based IDE, free from Infineon.
+- TRACE32 (Lauterbach): JTAG debugger for multicore TC3xx debugging.
+- HighTec GCC or Tasking compiler for TriCore.
+- DAS (Device Access Server): Low-level debug communication.

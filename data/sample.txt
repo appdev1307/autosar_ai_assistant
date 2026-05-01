@@ -1,0 +1,2 @@
+AUTOSAR defines standardized software architecture for automotive ECUs.
+Battery management systems monitor voltage, current, and temperature.

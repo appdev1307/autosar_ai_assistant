@@ -1,0 +1,47 @@
+AUTOSAR BSW Communication Stack
+
+The AUTOSAR communication stack handles all inter-ECU and intra-ECU communication through a layered approach.
+
+COM Module (Communication Manager):
+The COM module manages signal and PDU (Protocol Data Unit) transmission and reception. Key features:
+- Signal packing/unpacking: Converts application signals to/from PDU byte arrays.
+- Signal filtering: Masked-new-equals-x, never, always, masked-new-differs-x filters.
+- Transfer properties: Triggered, pending, triggered-on-change transmission modes.
+- Timeout monitoring: Supervision of received signal freshness.
+- Deadline monitoring: Ensures signals are sent within configured deadlines.
+APIs: Com_SendSignal(), Com_ReceiveSignal(), Com_SendSignalGroup(), Com_ReceiveSignalGroup(), Com_TriggerIPDUSend().
+
+PDUR Module (PDU Router):
+Routes PDUs between communication interfaces and transport protocols. Supports one-to-one, one-to-many, and many-to-one routing. Gateway functionality for signal routing between different buses. APIs: PduR_ComTransmit(), PduR_CanIfRxIndication().
+
+CANIF Module (CAN Interface):
+Abstracts the CAN driver and provides a uniform interface to upper layers. Manages CAN hardware objects (HOH), PDU multiplexing, and bus-off handling. Configuration: CanIfHrhCfg (receive hardware objects), CanIfHthCfg (transmit hardware objects). APIs: CanIf_Transmit(), CanIf_SetControllerMode(), CanIf_GetControllerMode().
+
+CANNM Module (CAN Network Management):
+Implements AUTOSAR NM algorithm based on OSEK/NM. Manages ECU sleep/wake-up cycles. States: BusSleep, PrepareBusSleep, RepeatMessage, NormalOperation, ReadySleep. APIs: CanNm_PassiveStartUp(), CanNm_NetworkRequest(), CanNm_NetworkRelease().
+
+CANTP Module (CAN Transport Protocol):
+Implements ISO 15765-2 transport protocol for diagnostic and large messages. Handles segmentation (First Frame, Consecutive Frame) and flow control. Used by DCM for UDS diagnostics. APIs: CanTp_Transmit(), CanTp_CancelTransmit().
+
+LIN Stack:
+- LINIF: LIN Interface, schedules LIN frames, manages slave nodes.
+- LINSM: LIN State Manager, controls LIN channel states (SLEEP, OPERATIONAL).
+- LIN Driver: Direct hardware access for LIN UART.
+
+FlexRay Stack:
+- FRIF: FlexRay Interface, manages static and dynamic segments.
+- FrSM: FlexRay State Manager.
+- FR Driver: Direct access to FlexRay controller.
+
+Ethernet Stack:
+- ETHIF: Ethernet Interface, VLAN management.
+- TCPIP: TCP/IP stack, socket management.
+- SOAD: Socket Adapter, maps PDUs to UDP/TCP sockets.
+- DoIP: Diagnostics over IP (ISO 13400).
+- EthSM: Ethernet State Manager.
+
+SecOC Module (Secure Onboard Communication):
+Adds authentication to PDUs using MACs (Message Authentication Codes). Protects against replay attacks and message injection. Required for cybersecurity compliance (ISO 21434). Uses Crypto Service Manager (CSM) for cryptographic operations.
+
+ComM Module (Communication Manager):
+Coordinates communication channel states across multiple BSW modules (CanSM, LinSM, FrSM, EthSM). Handles user requests for communication (ComM_RequestComMode) and propagates network management states.

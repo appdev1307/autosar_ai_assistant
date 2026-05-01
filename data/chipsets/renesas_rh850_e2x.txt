@@ -1,0 +1,86 @@
+Renesas RH850/E2x Family - AUTOSAR MCAL Reference
+
+Architecture:
+RH850/E2x uses the G4MH (or G4KH for higher-end) core, a highly optimized 32-bit RISC core developed by Renesas for automotive safety applications. The family includes RH850/E2M (single-core), RH850/E2L (dual-core), RH850/E2H (6-core), and the newer RH850/U2A and RH850/U2B families.
+
+CPU and Memory:
+- RH850/E2H: Up to 6 G4MH cores at 240 MHz, up to 16 MB code flash, 1 MB data flash, up to 7.5 MB SRAM.
+- RH850/U2A: 4 G4MH2 cores (lockstep pairs possible), 16 MB code flash, 2 MB data flash, 12 MB SRAM.
+- G4MH core: Harvard architecture, FPU, 16-bit SIMD, MAC instructions.
+- ECC on SRAM and flash. Hardware error correction and detection.
+- ECM (Error Control Module): Central fault management, equivalent to SMU/FCCU on other platforms.
+- LockStep configuration: Two cores run same code, hardware compare unit flags divergence.
+
+CAN / CAN FD (RSCAN / RCANFD):
+- RH850/E2H: Multiple RSCAN channels (classic CAN, 8 channels) and RCANFD (CAN FD) channels.
+- RH850/U2A: Up to 14 RCANFD channels supporting CAN FD at up to 5 Mbps data rate.
+- Each channel configurable for CAN 2.0A/B or CAN FD ISO/non-ISO.
+- Message buffer RAM shared across channels with flexible TX/RX rule management.
+- AUTOSAR MCAL: Can_Init(), Can_SetControllerMode(), Can_Write(). Renesas MCAL maps CanController to RCANFD channel number.
+- Acceptance filtering via message rules with ID, IDE, RTR masks.
+
+ADC (ADCA - ADC Type A):
+- Multiple ADCA units (ADCA0, ADCA1), each with up to 32 channels.
+- 12-bit SAR ADC, conversion time ~1 µs. Up to 3 MSPS in continuous scan mode.
+- Scan groups: SG1, SG2, SG3 with independent trigger sources and result buffers.
+- Hardware trigger from timer (TAUD, TAUJ) for synchronized sampling.
+- AUTOSAR MCAL: AdcHwUnit maps to ADCA0/1. Adc_StartGroupConversion(), Adc_ReadGroup(). Result registers: ADCAnDRj where n=unit, j=channel.
+- Battery voltage: ADCA0, channel ANI00, 12-bit, reference 5V → value 0–4095 = 0–5000mV.
+
+SPI (CSIH - CLOCKED SERIAL INTERFACE H):
+- Up to 8 CSIH channels supporting SPI master/slave, SSC, and Microwire.
+- Max clock 50 MHz, data width 4–32 bits.
+- Direct memory access (DMA) for large transfers.
+- AUTOSAR MCAL: SpiHwUnit maps to CSIH channel. Spi_SyncTransmit() or Spi_AsyncTransmit() with DMA.
+
+LIN / UART (RLIN3):
+- Multiple RLIN3 channels supporting LIN 2.1/2.2A and UART modes.
+- LIN master/slave, automatic baud rate detection in slave mode.
+- AUTOSAR LIN MCAL: Lin_Init(), Lin_SendFrame(), Lin_GetStatus().
+
+Timers (TAUD - Timer Array Unit D, TAUJ - Timer Array Unit J):
+- TAUD: 16 channels, interval timer, external trigger, PWM output, input capture.
+- TAUJ: 4 channels, independent timer for watchdog supervision or high-precision PWM.
+- AUTOSAR PWM driver maps to TAUD output channels. Gpt driver uses TAUD/TAUJ interval mode.
+- PWM frequency and duty controlled via TAUD CDRm and TOm registers.
+
+Safety Features:
+- ECM (Error Control Module): Collects error flags from CPU, memory, peripherals. Programmable reaction (NMI, reset, output pin).
+- Self-Diagnostic (LBIST/MBIST): Logic and RAM BIST executed on startup.
+- FCLA (Filter Cell A): Debounces external interrupt inputs, prevents glitch-induced faults.
+- ECC on all flash and SRAM banks.
+- CPU self-test library: Runtime diagnostic routines for registers, ALU, FPU.
+- Watchdog: WDTA (independent hardware watchdog), Renesas MCAL maps to AUTOSAR WDG driver.
+
+AUTOSAR MCAL for RH850:
+Renesas provides AUTOSAR-compliant MCAL for RH850/E2x and U2A/U2B families.
+Configuration tool: CS+ (Code Studio) with Renesas MCAL Configurator plugin.
+Key headers:
+- #include "Can.h" (RCANFD AUTOSAR wrapper)
+- #include "Adc.h" (ADCA AUTOSAR wrapper)
+- #include "Spi.h" (CSIH AUTOSAR wrapper)
+- #include "Lin.h" (RLIN3 AUTOSAR wrapper)
+- #include "Pwm.h" (TAUD AUTOSAR wrapper)
+
+AUTOSAR SWC Example for RH850/E2x Battery Monitor:
+#include "Std_Types.h"
+#include "Rte_BatteryMonitor.h"
+#include "Adc.h"
+#include "Dem.h"
+FUNC(void, SWC_CODE) BatteryMonitor_10ms(void) {
+    Adc_ValueGroupType adcBuf[2];
+    Adc_ReadGroup(AdcGroup_BatteryCell, adcBuf);
+    uint16 cellVoltage = (uint16)((adcBuf[0] * 5000UL) / 4095UL);
+    uint16 temperature = (uint16)((adcBuf[1] * 150UL) / 4095UL);
+    Rte_Write_PpCellVoltage_mV(cellVoltage);
+    Rte_Write_PpBattTemp_degC(temperature);
+    if (temperature > 60U) {
+        Dem_SetEventStatus(BMS_OverTemp_EventId, DEM_EVENT_STATUS_FAILED);
+    }
+}
+
+Development Tools:
+- CS+ (Code Studio): Renesas IDE for RH850 development.
+- e² studio: Eclipse-based IDE alternative.
+- TRACE32: JTAG debugger supporting RH850 multi-core.
+- Green Hills MULTI or LLVM/GCC for RH850: Compiler options.

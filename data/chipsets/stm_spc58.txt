@@ -1,0 +1,92 @@
+STMicroelectronics SPC58 (Chorus) Family - AUTOSAR MCAL Reference
+
+Architecture:
+SPC58 "Chorus" family uses the Power Architecture e200 core (z4 or z7 variants) and targets ASIL-D automotive applications. The family includes SPC584B (single-core z4), SPC584C (dual-core z4/z4), SPC58EC (4-core z4/z4/z4/z7 with FlexRay), SPC58EG (4-core with FlexRay and Ethernet).
+
+CPU and Memory:
+- SPC58EG: 4 cores (3x e200z4 + 1x e200z7) at up to 200 MHz.
+- e200z7: Power Architecture with VLE (variable length encoding), FPU, SPE (Signal Processing Engine).
+- SPC58EG: 10 MB code flash, 512 KB data flash, 1.5 MB SRAM.
+- ECC on flash and SRAM. Parity on cache memories.
+- FCCU (Fault Collection and Control Unit): Centralizes fault management, configurable reactions.
+
+CAN / CAN FD (M_CAN):
+- SPC58EG: 8 M_CAN instances (Bosch M_CAN IP core), all supporting CAN FD.
+- CAN FD up to 8 Mbps data phase.
+- M_CAN Message RAM: 64-bit word aligned, configurable TX buffers, RX FIFOs, RX buffers.
+- Acceptance filtering: 128 standard + 64 extended filter elements.
+- AUTOSAR MCAL: Can_Init(), Can_SetControllerMode(Controller, CAN_CS_STARTED). M_CAN mapped to CanController instances.
+- TX buffer allocation: FIFO mode or dedicated TX buffers per message ID.
+
+ADC (SAR ADC):
+- 4 ADC modules (ADC0–ADC3), each with 16 channels, 12-bit resolution.
+- Conversion time: 1–3 µs depending on sample time.
+- CTU (Cross Trigger Unit): Links ADC conversions to timer events for motor control.
+- AUTOSAR MCAL: AdcHwUnit → ADC module, Adc_StartGroupConversion(), Adc_ReadGroup().
+- DMA-triggered conversion for continuous background monitoring.
+
+SPI (DSPI - Deserial SPI):
+- 6 DSPI modules (DSPI0–DSPI5), SPI master/slave, CPOL/CPHA configurable.
+- Max clock 40 MHz, data word 4–16 bits, FIFO depth 4 entries.
+- CS decoded from PCS (Peripheral Chip Select) outputs, up to 8 external devices per DSPI.
+- AUTOSAR MCAL: Spi_SyncTransmit() maps to DSPI PUSHR register writes.
+
+FlexRay (SPC58EC, SPC58EG):
+- 2 FlexRay CC (Communication Controllers) per device.
+- Supports static segment (TDMA), dynamic segment (FTDMA), symbol window, NIT.
+- Up to 88 message buffers per controller.
+- AUTOSAR MCAL: Fr_Init(), Fr_SetWakeupChannel(), Fr_AllowColdstart(), Fr_StartCommunication().
+
+LIN (LINFlex):
+- 16 LINFlex channels supporting LIN 2.1 master/slave and UART.
+- Automatic header generation in master mode.
+- AUTOSAR MCAL: Lin_Init(), Lin_SendFrame(), Lin_GetStatus().
+
+Ethernet (SPC58EG):
+- 1 Ethernet MAC (IEEE 802.3) with MII/RMII interface.
+- Supports 10/100 Mbps, AVB (Audio Video Bridging), IEEE 1588 PTP.
+- AUTOSAR ETH MCAL: Eth_Init(), Eth_SetControllerMode(), Eth_Transmit().
+
+Timers (STM, PIT, eMIOS):
+- STM (System Timer Module): 32-bit free-running counter for OS tick.
+- PIT (Periodic Interrupt Timer): 4 channels for periodic interrupts.
+- eMIOS: 32 unified channels per cluster for PWM, input capture, output compare.
+- AUTOSAR GPT maps to STM/PIT. PWM maps to eMIOS UC channels.
+
+Safety Features:
+- FCCU: All faults collected, configurable reactions (reset, NMI, output pin toggling).
+- Memory ECC: Single-bit correction, double-bit detection on all SRAM and flash.
+- STCU2: Self-Test Control Unit for LBIST/MBIST on startup.
+- Core lockstep: Configurable on SPC584C pair.
+- SWT (Software Watchdog Timer): 4 instances with windowed mode and service key protection.
+
+AUTOSAR MCAL for SPC58:
+ST provides SPC5Studio as the complete AUTOSAR MCAL and BSW toolchain for SPC58.
+- SPC5Studio includes AUTOSAR MCAL generators for all peripherals.
+- Based on Eclipse with proprietary MCAL configurator and code generator.
+Key headers:
+- #include "Can.h" (M_CAN AUTOSAR wrapper)
+- #include "Adc.h" (SAR ADC AUTOSAR wrapper)
+- #include "Spi.h" (DSPI AUTOSAR wrapper)
+- #include "Fr.h" (FlexRay AUTOSAR wrapper — SPC58EC/EG only)
+
+AUTOSAR SWC Example for SPC58 Battery Monitor:
+#include "Std_Types.h"
+#include "Rte_BatteryMonitor.h"
+#include "Adc.h"
+#include "Can.h"
+FUNC(void, SWC_CODE) BatteryMonitor_20ms(void) {
+    Adc_ValueGroupType adcResult[4];
+    Adc_ReadGroup(AdcGroup_CellMeasurement, adcResult);
+    uint16 packVoltage = 0U;
+    uint8 i;
+    for (i = 0U; i < 4U; i++) {
+        packVoltage += (uint16)((adcResult[i] * 4200UL) / 4095UL);
+    }
+    Rte_Write_PpPackVoltage_mV(packVoltage);
+}
+
+Development Tools:
+- SPC5Studio: ST's Eclipse-based IDE with integrated AUTOSAR toolchain.
+- Lauterbach TRACE32 or PLS UDE: JTAG debug for Power Architecture.
+- GCC for Power Architecture (e200) or Wind River Diab compiler.

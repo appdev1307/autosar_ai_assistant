@@ -1,0 +1,57 @@
+AUTOSAR MCAL (Microcontroller Abstraction Layer)
+
+MCAL provides a standardized API for microcontroller peripherals, hiding hardware-specific details from upper software layers. Each MCAL module has a defined API, configuration structure, and initialization sequence.
+
+ADC Driver (Analog to Digital Converter):
+Converts analog voltages to digital values. Supports single-shot and continuous conversion modes.
+Configuration: AdcChannel (input channel, resolution), AdcGroup (set of channels converted together), AdcHwUnit (ADC hardware module).
+APIs: Adc_Init(ConfigPtr), Adc_StartGroupConversion(Group), Adc_StopGroupConversion(Group), Adc_ReadGroup(Group, DataBufferPtr), Adc_SetupResultBuffer(Group, DataBufferPtr), Adc_GetGroupStatus(Group). Result notification via callback or polling.
+
+CAN Driver:
+Provides access to CAN/CAN FD controllers. Manages hardware transmit/receive buffers (hardware objects).
+Configuration: CanController (baud rate, CAN FD, bit timing), CanHardwareObject (HOH type TX/RX, CAN ID filter, buffer count).
+APIs: Can_Init(ConfigPtr), Can_SetControllerMode(Controller, Transition), Can_Write(Hth, PduInfoPtr), Can_MainFunction_Write(), Can_MainFunction_Read(). Receive indication via CanIf_RxIndication() callback.
+
+DIO Driver (Digital I/O):
+Reads and writes individual digital pins and ports.
+APIs: Dio_ReadChannel(ChannelId), Dio_WriteChannel(ChannelId, Level), Dio_ReadPort(PortId), Dio_WritePort(PortId, Level), Dio_ReadChannelGroup(ChannelGroupIdPtr), Dio_WriteChannelGroup(ChannelGroupIdPtr, Level). No initialization needed (uses PORT driver configuration).
+
+PORT Driver:
+Configures pin direction (input/output), mode (GPIO, CAN, SPI, etc.), pull resistors, drive strength. Must be initialized before DIO or any peripheral using port pins.
+APIs: Port_Init(ConfigPtr), Port_SetPinDirection(Pin, Direction), Port_RefreshPortDirection(), Port_SetPinMode(Pin, Mode).
+
+SPI Driver (Serial Peripheral Interface):
+Manages synchronous serial communication. Supports full-duplex, master/slave modes.
+Configuration: SpiChannel (data width, bit order), SpiJob (CS selection, clock polarity/phase, channels), SpiSequence (ordered jobs, notification).
+APIs: Spi_Init(ConfigPtr), Spi_SyncTransmit(Sequence), Spi_AsyncTransmit(Sequence), Spi_ReadIB(Channel, DataBufferPtr), Spi_WriteIB(Channel, DataBufferPtr), Spi_GetSequenceResult(Sequence).
+
+GPT Driver (General Purpose Timer):
+Manages hardware timer channels for periodic interrupts and one-shot timing.
+APIs: Gpt_Init(ConfigPtr), Gpt_StartTimer(Channel, Value), Gpt_StopTimer(Channel), Gpt_EnableNotification(Channel), Gpt_GetTimeElapsed(Channel), Gpt_GetTimeRemaining(Channel). Notification via callback function.
+
+PWM Driver (Pulse Width Modulation):
+Generates PWM signals for motor control, LED dimming, etc.
+APIs: Pwm_Init(ConfigPtr), Pwm_SetDutyCycle(ChannelNumber, DutyCycle), Pwm_SetPeriodAndDuty(ChannelNumber, Period, DutyCycle), Pwm_SetOutputToIdle(ChannelNumber), Pwm_GetOutputState(ChannelNumber). DutyCycle range: 0x0000 (0%) to 0x8000 (100%).
+
+ICU Driver (Input Capture Unit):
+Measures signal timing: period, duty cycle, edge detection.
+APIs: Icu_Init(ConfigPtr), Icu_SetActivationCondition(Channel, Activation), Icu_EnableNotification(Channel), Icu_GetTimestampIndex(Channel), Icu_GetDutyCycleValues(Channel, DutyCycleValues).
+
+WDG Driver (Watchdog Driver):
+Controls internal hardware watchdog. Must be triggered periodically to prevent reset.
+APIs: Wdg_Init(ConfigPtr), Wdg_SetMode(Mode), Wdg_SetTriggerCondition(Timeout). WdgM (Watchdog Manager) supervises tasks and triggers the watchdog.
+
+MCU Driver:
+Manages microcontroller initialization: clock setup, PLL configuration, reset handling, low-power modes.
+APIs: Mcu_Init(ConfigPtr), Mcu_InitClock(ClockSetting), Mcu_DistributePllClock(), Mcu_GetPllStatus(), Mcu_GetResetReason(), Mcu_PerformReset(), Mcu_SetMode(McuMode).
+
+LIN Driver:
+UART-based LIN bus driver. Manages LIN frame transmission and reception at hardware level.
+APIs: Lin_Init(ConfigPtr), Lin_SendFrame(Channel, PduInfoPtr), Lin_GetStatus(Channel, Lin_SduPtr), Lin_GoToSleep(Channel), Lin_WakeUp(Channel).
+
+ETH Driver (Ethernet):
+Manages Ethernet MAC controller. Handles frame transmission/reception, DMA buffer management.
+APIs: Eth_Init(ConfigPtr), Eth_SetControllerMode(CtrlIdx, Mode), Eth_Transmit(CtrlIdx, BufIdx, FrameType, TxConfirmation, LenByte, PhysAddrPtr), Eth_Receive(CtrlIdx, RxStatusPtr).
+
+MCAL Initialization Sequence (typical):
+Mcu_Init() → Mcu_InitClock() → Mcu_DistributePllClock() → Port_Init() → Can_Init() → Adc_Init() → Spi_Init() → Gpt_Init() → Pwm_Init() → Wdg_Init()

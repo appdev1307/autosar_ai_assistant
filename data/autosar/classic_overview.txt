@@ -1,0 +1,42 @@
+AUTOSAR Classic Platform Architecture Overview
+
+AUTOSAR (AUTomotive Open System ARchitecture) Classic Platform defines a standardized software architecture for automotive ECUs (Electronic Control Units). It separates application software from hardware through layered abstraction.
+
+Architecture Layers:
+1. Application Layer: Contains Software Components (SWCs) that implement application functionality. SWCs communicate through standardized ports and interfaces described in ARXML.
+2. Runtime Environment (RTE): Auto-generated middleware that connects SWCs to each other and to Basic Software. Implements Sender-Receiver and Client-Server communication.
+3. Basic Software (BSW): Standardized software modules split into Services Layer, ECU Abstraction Layer, and Microcontroller Abstraction Layer (MCAL).
+4. Complex Drivers: Non-standardized drivers for peripheral-specific functionality not covered by MCAL.
+
+Software Component (SWC) Types:
+- Application SWC: Contains application logic, accesses only RTE APIs.
+- Sensor-Actuator SWC: Interfaces directly with hardware through IoHwAb.
+- Composition SWC: Container grouping multiple SWCs.
+- Service SWC: Provides BSW services to applications.
+- Parameter SWC: Provides calibration data.
+- ECU Abstraction SWC: Abstracts ECU hardware.
+
+Port and Interface Types:
+- Provided Port (PPort): SWC offers data or services.
+- Required Port (RPort): SWC consumes data or services.
+- Sender-Receiver Interface: Asynchronous data exchange between SWCs.
+- Client-Server Interface: Synchronous service call with request and response.
+- Mode-Switch Interface: Mode transitions between SWCs.
+- Trigger Interface: Event-based communication.
+
+Runnable Entities:
+Runnables are the executable units within an SWC. Each runnable is mapped to an OS task by the RTE. Runnable activation events include: TimingEvent (periodic), DataReceivedEvent, BackgroundEvent, InitEvent, SwcModeSwitchEvent.
+
+ARXML Configuration:
+AUTOSAR uses XML-based description files (ARXML) to describe all software architecture elements: SWC descriptions, system descriptions, ECU configurations. Tools like Vector DaVinci, ETAS ISOLAR, and Mentor VSTAR process ARXML files.
+
+AUTOSAR Methodology:
+1. System design: Define system constraints, topology, signal mapping.
+2. SWC design: Define ports, interfaces, runnables.
+3. ECU configuration: Map SWCs to ECUs, configure BSW modules.
+4. RTE generation: Auto-generate RTE from ECU configuration.
+5. BSW configuration: Use configuration tools to generate BSW module configurations.
+6. Build: Compile and link all components.
+
+AUTOSAR Versions:
+Classic Platform releases include R4.0, R4.1, R4.2, R4.3, R4.4 (also called R19-11), R4.5 (R20-11), R4.6 (R21-11), R4.7 (R22-11), R4.8 (R23-11). Newer releases add features like Adaptive Platform integration, improved cybersecurity (SecOC), and enhanced diagnostics.
